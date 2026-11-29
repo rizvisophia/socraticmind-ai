@@ -1,84 +1,130 @@
 # SocraticMind AI
 
-A browser-based Socratic tutoring project for anatomy, physics, algebra, and Richmond, Virginia history. It includes an interactive heart diagram, guided lesson practice, and a Node.js backend integrating with OpenAI's Responses API.
+A general-purpose Socratic tutoring web app for any course or topic. Students enter a question, optionally name a course and learner level, and receive AI-generated guidance through a server-side OpenAI connection.
 
-**Review-ready source:** automated tests are included. No OpenAI API key, model ID, or private credential is provided.
+This repository contains the actual frontend and backend implementation. **There are no scripted lessons, prewritten tutoring replies, subject detectors, answer-key matches, or runtime mock-provider modes.** Every tutoring reply, including the first reply, requires a successful provider request. Automated tests use injected providers only inside `test/`.
 
-## Run locally
+## Quick start
 
-Requires **Node.js 22.9+** (Node.js 24 recommended). No third-party runtime packages or build step.
+Requirements: **Node.js 24+** and npm. There are no third-party runtime dependencies and no build step.
 
 ```bash
 npm ci
-cp .env.example .env
 npm start
 ```
 
-On Windows PowerShell use `Copy-Item .env.example .env` instead of `cp`.
+Open **http://localhost:3000**. The interface loads without credentials and clearly reports **Setup required**. It does not simulate AI replies.
 
-Open http://localhost:3000. With no OpenAI configuration, four guided-practice lessons work. To enable live tutoring, privately edit `.env`:
+To enable tutoring, copy the blank environment template:
 
-```dotenv
-OPENAI_API_KEY=your_real_key_here
-OPENAI_MODEL=your_responses_compatible_model_id
+```bash
+# macOS / Linux
+cp .env.example .env
 ```
 
-Restart the server and click **Use live AI**. The opening question is curated; later answers, hints, and break-down requests are routed through the Node.js backend to OpenAI. The heart diagram is a local interactive SVG, **not** image recognition. An OpenAI API account with enabled model access and billing is required. Never insert credentials into frontend files.
+```powershell
+# Windows PowerShell
+Copy-Item .env.example .env
+```
 
-## Architecture and learning flow
+Privately edit `.env` and fill these two values:
 
-HTML and CSS render the interface; browser JavaScript sends requests to the Node.js backend. The **Socratic Question Engine** provides lesson context, a conversation history and an answer-turn counter. The AI returns one guiding question or hint at a time. The engine aims to close each lesson in **3–6 student answer turns**, depending on the complexity and student progress. This is a bounded tutoring workflow, not proof of mastery or a guarantee that the AI will always produce an ideal instructional response. Hints and break-down requests do not increase the answer-turn counter.
+```dotenv
+OPENAI_API_KEY=your_own_key
+OPENAI_MODEL=a_responses_api_model_available_to_your_account
+```
 
-The backend keeps credentials and conversation sessions server-side. Sessions are in memory, expire after two hours, and disappear on restart. The app supports a single Node.js instance; distributed sessions would need a persistent shared store. Provider errors are returned as generic client messages.
+These are illustrative values, not working credentials or model IDs. Use an actual Responses-compatible model ID from your own account. For image attachments, choose a model that accepts image inputs. Restart `npm start` after configuration changes.
 
-## Checks
+An API account with usable model access and any required billing is needed. **No API key, access code, or usable credential is included.** The application is complete; configuration is intentionally supplied separately by whoever runs it.
+
+## Use the app
+
+1. Optionally enter a course or topic and choose a learning level.
+2. Type any educational question and press Enter. Shift+Enter adds a line break.
+3. Respond to the tutor's question, request a hint, or ask for a smaller explanation.
+4. Optionally attach a PNG, JPEG, or WebP learning image, up to 512 KB, with a text question. An image-capable configured model interprets it; the image appears beside its user message. This app does not generate images.
+5. Click **New chat** to clear the server-side conversation and apply new course settings.
+
+Topics are free text. There is no subject catalog. The prompt encourages one focused question per turn, gentle correction and incremental explanations; model compliance and factual accuracy are not guaranteed. The app cannot guarantee correct tutoring in every discipline.
+
+## Reviewer: begin here
+
+**`src/app.js`** is the main request handler. It shows how the browser's question becomes a model request and how a successful reply updates the conversation.
+
+| File | Responsibility |
+| --- | --- |
+| `public/app.js` | Chat input, attachments, settings, loading and retry UI |
+| `src/app.js` | HTTP routes, session access, validation, request/reply workflow |
+| `src/tutor.js` | Subject-independent tutoring instructions |
+| `src/openai.js` | Actual HTTPS request to OpenAI's Responses API |
+| `src/sessions.js` | Expiring in-memory history and rate limits |
+| `src/validate.js` | Text, context and attachment validation |
+| `src/config.js` | Environment configuration and deployment checks |
+| `src/server.js` | Node HTTP server entry point |
+| `test/` | Contract and HTTP integration tests with injected providers |
+
+Read [architecture](docs/ARCHITECTURE.md), [review and testing](docs/REVIEW.md), [security and data handling](SECURITY.md), and [AI assistance disclosure](CONTRIBUTIONS.md).
+
+## Verification
 
 ```bash
 npm run check
 npm test
 ```
 
-Tests inject local practice scenarios and check server routes. They do **not** prove model quality or a successful live API/account connection. See [Review checklist](docs/REVIEW.md) for an optional live smoke test.
+At packaging, all **22 automated tests passed**, and the server startup/configuration behavior was checked locally. Tests do not spend API credits. **A live provider response was not verified during preparation because no API credentials were provided.** Follow the live checklist in `docs/REVIEW.md` before recording or claiming a successful live deployment.
 
-## Put this on GitHub
+## Upload to GitHub
 
-Create a new empty repository, extract this ZIP and run from inside the project directory:
+Suggested repository name: **`socraticmind-ai`**.
+
+Suggested description: **General-purpose Socratic tutoring with a secure Node.js backend, OpenAI integration, optional image input, and a responsive chat interface.**
+
+Extract this ZIP and upload the **contents of its `socraticmind-ai` folder** to your repository root. Keep `.github/`, `.env.example`, and `.gitignore`. Never upload your private `.env` file. Do not upload this ZIP as the only file if reviewers need to browse the code.
+
+Alternatively, after creating an empty GitHub repository:
 
 ```bash
 git init
 git add .
 git diff --cached
-git commit -m "Add SocraticMind tutoring app and OpenAI backend"
+git commit -m "Add general-purpose SocraticMind AI app"
 git branch -M main
 git remote add origin https://github.com/YOUR_USERNAME/socraticmind-ai.git
 git push -u origin main
 ```
 
-Replace `YOUR_USERNAME`. `.gitignore` excludes `.env`; only the placeholder `.env.example` belongs in the repository. Inspect staged changes for accidental credentials. Add the student's accurate identity and contributions in [CONTRIBUTIONS.md](CONTRIBUTIONS.md). No license is assumed; choose one before inviting reuse.
+Replace `YOUR_USERNAME`. Review staged files for secrets before committing. GitHub Actions runs the test suite on pushes and pull requests.
 
 ## Hosting
 
-GitHub hosts the source, but **GitHub Pages cannot run this backend**. Use a Node.js 24-capable host with HTTPS termination at the edge. Run `npm start`, and set these host environment values privately:
+GitHub hosts this source repository. **GitHub Pages cannot run the Node.js backend.** Deploy to a service supporting a Node.js 24 process, or build the included Dockerfile.
+
+Use `npm ci --omit=dev --ignore-scripts` as installation and `npm start` as the start command. Configure privately in the host's environment:
 
 ```dotenv
 NODE_ENV=production
 HOST=0.0.0.0
-PORT=3000
-APP_ORIGIN=https://your-real-domain.example
-APP_ACCESS_TOKEN=replace-with-a-long-random-private-code
-OPENAI_API_KEY=your_real_key_here
-OPENAI_MODEL=your_responses_compatible_model_id
+APP_ORIGIN=https://your-app-domain.example
+APP_ACCESS_CODE=a_long_random_reviewer_code_at_least_24_characters
+OPENAI_API_KEY=your_own_key
+OPENAI_MODEL=your_actual_model_id
 ```
 
-Use the hosting provider's `PORT` if assigned. `APP_ORIGIN` must exactly match the browser origin, without a trailing slash. HTTPS termination is done by the host proxy; production cookies use `Secure`. The reviewer access code is entered by the visitor when prompted and sent only to the backend. Share it separately. This simple access gate is for private review, **not** a production-scale login system. The app uses a single in-memory process; restarting loses conversations. Do not publish the repository root as web content: this server serves only allowlisted `public/` assets.
+Use the hosting platform's `PORT`, or leave the default 3000. `APP_ORIGIN` must exactly match the browser origin, with no trailing slash. The HTTPS proxy terminates TLS; production cookies are Secure. Keep one instance for the in-memory session design. The reviewer code is a shared gate, not individual user authentication. Share it privately and never reuse the OpenAI key as the access code.
 
-## Review documents
+```bash
+docker build -t socraticmind-ai .
+docker run --env-file .env -p 3000:3000 socraticmind-ai
+```
 
-- [Architecture and API contracts](docs/ARCHITECTURE.md)
-- [Tests, limitations, and live smoke test](docs/REVIEW.md)
-- [Technical explanation](docs/NARRATION.md)
-- [Contribution disclosure](CONTRIBUTIONS.md)
+For Docker, configure the required production environment and HTTPS origin in `.env`. The Dockerfile excludes environment secrets from the image. The Docker build has not been executed as part of preparation.
 
-## What makes it different
+## Current scope
 
-This project emphasizes a guided learning workflow: students attempt an answer, receive feedback or hints, then tackle the next focused question. OpenAI generates the live tutoring language, while the application manages lesson context, state, interaction counting, and UI. This teaching approach is a design choice, not a claim that other AI services cannot tutor.
+Implemented: arbitrary course context, real model requests, optional user-supplied images, hints, session history, server-held secrets, error recovery, access-code gate, validation, CSRF/origin checks and bounded request/session limits.
+
+Not implemented: persistent accounts, school SSO, document/PDF ingestion, web retrieval, image generation, teacher dashboards, measured mastery, distributed rate limiting, or school-wide privacy/consent workflows. Session state disappears on server restart. The previous hosted scripted demonstration is separate; generating this source package does not change it.
+
+License: MIT. See `LICENSE`. Review the contribution disclosure and applicable submission rules before publication.
